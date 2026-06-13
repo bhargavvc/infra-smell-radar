@@ -1,89 +1,138 @@
 # Infra Smell Radar
 
-A fully-local Next.js web app that statically analyzes pasted or uploaded Kubernetes YAML manifests for infrastructure "smells" and returns:
+**Local, deterministic Kubernetes manifest static analysis — severity-ranked findings, an A–F grade, a git-ready patch, and a cost-delta estimate. No backend, no LLM, no network.**
 
-1. Severity-ranked findings report
-2. A-F overall grade
-3. Git-ready corrected YAML patch
-4. Estimated monthly cost delta (bundled pricing snapshot, no live API)
+---
 
-**Portfolio piece** — demonstrates senior K8s/DevOps depth. Detection is real static analysis in TypeScript, not an LLM call.
+## Screenshots
 
-## Run locally
+![Results view — findings, grade, and patch panel](./screenshots/results.png)
+
+![Empty state — paste or drop a manifest to begin](./screenshots/empty.png)
+
+---
+
+## Features
+
+- Paste or drop multi-document K8s YAML (supports `---` separators across any number of resources)
+- 14 rules across security, supply-chain, reliability, and cost/exposure — grouped by severity
+- Severity-ranked findings list with rule ID, container/resource name, and an actionable message
+- A–F grade computed from a deterministic weighted score (100-point scale, floored at 0)
+- Git-ready corrected-YAML patch: unambiguous smells are auto-fixed; the rest get inline `# TODO` comments and a "Manual actions" checklist
+- Monthly cost-delta estimate from a pinned Azure Central India pricing snapshot — clearly labelled as an estimate, not an invoice
+- "Silent Coder" aesthetic: deep charcoal + forest-green Bento-grid dashboard
+- **Zero network calls at runtime** — manifests never leave the browser; a dedicated unit test enforces this invariant
+- **106 unit tests** covering rules, scoring, ingestion, patch generation, cost model, and the no-network guard
+
+---
+
+## How It Works
 
 ```
+YAML input
+  │
+  ▼
+Ingestion — multi-doc parse via the `yaml` package; splits on `---` separators;
+            normalises each document to a typed K8s resource object
+  │
+  ▼
+Rules engine — 14 deterministic TypeScript rules run over every resource;
+               each rule returns zero or more findings {ruleId, severity, message, path}
+  │
+  ▼
+Scoring — start at 100; subtract per finding (critical −25, high −10, medium −4, low −1);
+          floor at 0; map to A–F grade
+  │
+  ▼
+Patch generator — auto-fixes unambiguous smells (privileged→false, hostNetwork→false,
+                  minimal securityContext injection, PodDisruptionBudget stub);
+                  injects # TODO comments for manual items (probes, resource sizing,
+                  digest pinning); emits a single downloadable corrected manifest
+  │
+  ▼
+Cost model — sums CPU and memory requests across all containers; multiplies by
+             hourly rate × 730 h/month from a pinned pricing snapshot
+             (Azure Central India, Standard_D2s_v3 baseline)
+```
+
+Every step is a pure function over the parsed document tree. The same input always produces the same output.
+
+---
+
+## The 14 Rules
+
+| Rule ID | Group | Severity | What It Catches |
+|---|---|---|---|
+| `privileged-container` | Security | Critical | `securityContext.privileged: true` |
+| `run-as-root` | Security | Critical | `runAsUser: 0` or `runAsNonRoot: false` |
+| `host-network` | Security | Critical | `spec.hostNetwork: true` |
+| `missing-security-context` | Security | High | No `securityContext` block on any container |
+| `latest-image-tag` | Supply chain | High | Image tag is `:latest` or entirely absent |
+| `missing-liveness-probe` | Reliability | High | No `livenessProbe` on any container |
+| `missing-readiness-probe` | Reliability | High | No `readinessProbe` on any container |
+| `missing-resource-requests` | Reliability | High | `resources.requests` absent for CPU or memory |
+| `missing-resource-limits` | Reliability | High | `resources.limits` absent for CPU or memory |
+| `missing-pdb` | Reliability | Medium | No `PodDisruptionBudget` when replica count > 1 |
+| `missing-hpa` | Reliability | Low | No `HorizontalPodAutoscaler` for Deployments with replicas ≥ 2 |
+| `over-provisioned-requests` | Cost / exposure | Medium | CPU request > 4 vCPU or memory request > 8 GiB |
+| `public-load-balancer` | Cost / exposure | Medium | `Service.spec.type: LoadBalancer` with no internal annotation |
+| `host-path-volume` | Cost / exposure | Medium | `volumes[*].hostPath` present |
+
+**Scoring formula:** `score = max(0, 100 − Σ(weight × count))`
+where critical = −25, high = −10, medium = −4, low = −1 per finding.
+
+| Grade | Score range |
+|---|---|
+| A | ≥ 90 |
+| B | ≥ 75 |
+| C | ≥ 55 |
+| D | ≥ 35 |
+| F | < 35 |
+
+---
+
+## Quick Start
+
+```bash
 pnpm install
-pnpm dev
+pnpm dev       # → http://localhost:3000
+pnpm build
+pnpm test      # 106 tests via Vitest
 ```
 
-Open `http://localhost:3000`. Paste or upload a manifest. That is all.
+Paste or drop a manifest. No sign-up, no config, no API key.
 
-**Zero outbound calls at runtime.** The only network use is `pnpm install` at build time.
+---
 
-## Rules (14 total)
+## Design Rationale
 
-| ID | Severity | Weight | What it detects |
-|----|----------|--------|-----------------|
-| `privileged-container` | critical | x25 | `securityContext.privileged: true` |
-| `run-as-root` | critical | x25 | `runAsUser: 0` or `runAsNonRoot: false` |
-| `host-network` | critical | x25 | `spec.hostNetwork: true` |
-| `latest-image-tag` | high | x10 | `:latest` tag or no tag |
-| `missing-security-context` | high | x10 | No `securityContext` on container |
-| `missing-liveness-probe` | high | x10 | No `livenessProbe` |
-| `missing-readiness-probe` | high | x10 | No `readinessProbe` |
-| `missing-resource-requests` | high | x10 | No `resources.requests.cpu` or `.memory` |
-| `missing-resource-limits` | high | x10 | No `resources.limits.cpu` or `.memory` |
-| `host-path-volume` | medium | x4 | `volumes[*].hostPath` present |
-| `public-load-balancer` | medium | x4 | `Service.spec.type: LoadBalancer` without internal annotation |
-| `over-provisioned-requests` | medium | x4 | CPU > 4 vCPU or memory > 8 GiB in requests |
-| `missing-pdb` | medium | x4 | No `PodDisruptionBudget` for replicas > 1 |
-| `missing-hpa` | low | x1 | No `HorizontalPodAutoscaler` for Deployments with replicas >= 2 |
+**Why deterministic rules, not an LLM?**
+Static analysis of infrastructure manifests is a closed, enumerable problem. Every finding maps to a concrete YAML path and a specific violation. A rules engine is auditable — you can read the source, trace any finding to the exact condition that fired, and trust the output in a CI gate. An LLM introduces non-determinism, hallucination risk, and prompt-sensitivity; none of those properties belong in a tool that informs production deployment decisions.
 
-## Scoring
+**Why no network calls at runtime?**
+Kubernetes manifests routinely contain image names, environment variable keys, volume paths, and service account names. Even redacted, the structural information is sensitive. By running entirely in the browser — no backend, no telemetry endpoint, no cost-model API — the tool makes a strong and verifiable privacy guarantee: the manifest bytes never cross the network boundary. A Vitest test (`no-network.test.ts`) asserts this invariant at the unit level and is part of the CI gate.
 
-```
-Score = max(0, 100 - sum(severity_weight x finding_count))
-```
+**Why a pinned pricing snapshot rather than a live API?**
+Cost estimates are informational signals, not invoices. A live pricing API adds a network dependency, a point of failure, and rate-limit risk in exchange for precision that doesn't matter at the "you're requesting 8 vCPU for a sidecar" level of analysis. A pinned JSON snapshot is transparent, reproducible, and trivially updatable — one file, one commit, one clear audit trail.
 
-| Grade | Score |
-|-------|-------|
-| A | 90-100 |
-| B | 75-89 |
-| C | 55-74 |
-| D | 35-54 |
-| F | 0-34 |
+---
 
-## Pricing snapshot
+## Tech Stack
 
-Bundled at `src/data/pricing.snapshot.json`.
+| Layer | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router) |
+| UI runtime | React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS v4 |
+| YAML parsing | `yaml` package (no network, runs in-browser) |
+| Testing | Vitest — 106 tests |
 
-- **Date:** 2024-12-01
-- **Source:** Azure Central India -- Standard_D2s_v3 baseline (Pay As You Go)
-- **vCPU/hour:** $0.096 USD
-- **Memory GiB/hour:** $0.012 USD
-- **Hours/month:** 730
+---
 
-This is a static estimate, not a live quote. Recompute by updating the JSON file with current rates from the Azure Pricing Calculator.
+## Roadmap
 
-## Local-only / no-network guarantee
-
-- `pnpm dev` starts the app with zero outbound runtime calls
-- Detection: pure TypeScript rules engine over the `yaml` package
-- Explanations: local templates in `src/lib/templates.ts`
-- Cost: bundled JSON snapshot, no HTTP client
-- Git: local repo only -- `git remote` is empty
-
-## Examples
-
-| File | Description |
-|------|-------------|
-| `examples/bad-manifest.yaml` | Trips most rules -- expect grade F |
-| `examples/good-manifest.yaml` | Passes all rules -- expect grade A |
-| `examples/mixed-manifest.yaml` | Mid-range -- expect grade B or C |
-
-## Stack
-
-- Next.js 15 App Router + TypeScript + Tailwind v4
-- `yaml` package for parsing (no network)
-- `vitest` for unit tests
-- 85 unit tests -- `pnpm test`
+- **CLI / folder scan mode** — `infra-smell-radar scan ./k8s/` for local directories and CI pipelines
+- **Namespace ignore-list** — skip known system namespaces (`kube-system`, `cert-manager`, etc.) via config
+- **Sanitized fixture library** — shareable, scrubbed example manifests covering common real-world patterns
+- **Expanded rule set** — image digest pinning, deprecated API versions, missing network policies, service account token auto-mount

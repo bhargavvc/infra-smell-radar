@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { CostDelta } from '../lib/types';
 
 function usd(val: number): string {
@@ -17,7 +18,13 @@ function isSnapshotStale(snapshotDate: string): boolean {
 export default function CostPanel({ costDelta }: { costDelta: CostDelta }) {
   const { currentMonthlyUsd, recommendedMonthlyUsd, savingsUsd, snapshotDate, snapshotSource } = costDelta;
   const hasSavings = savingsUsd > 0;
-  const stale = isSnapshotStale(snapshotDate);
+
+  // Compute staleness in an effect (client-only). Calling Date.now() in the render
+  // body would be non-deterministic at prerender and risk a hydration mismatch.
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    setStale(isSnapshotStale(snapshotDate));
+  }, [snapshotDate]);
 
   return (
     <section className="card flex flex-col p-5" aria-labelledby="cost-title">
