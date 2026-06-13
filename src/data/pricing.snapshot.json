@@ -7,13 +7,13 @@
   "memGibHourlyUsd": 0.012,
   "hoursPerMonth": 730,
   "defaultRequests": {
-    "_comment": "Fallback when a container has no resource requests. Conservative default.",
-    "cpuCores": 0.1,
-    "memGib": 0.125
+    "_comment": "Fallback when a container has no resource requests at all. Conservative default representing a typical over-allocated container.",
+    "cpuCores": 0.5,
+    "memGib": 1.0
   },
   "recommendedRequests": {
-    "_comment": "Suggested requests used for the recommended side of the delta when existing requests are missing.",
+    "_comment": "Suggested right-sized requests used for the recommended side of the delta when existing requests are missing. Meaningfully smaller than defaultRequests to show realistic savings.",
     "cpuCores": 0.1,
-    "memGib": 0.128
+    "memGib": 0.125
   }
 }

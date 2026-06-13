@@ -33,7 +33,7 @@ export const missingLivenessProbeRule: Rule = {
           resourceName: resource.name,
           fieldPath: `spec.containers[${idx}].livenessProbe`,
           reason: `Container "${container.name ?? idx}" has no livenessProbe. Without one, Kubernetes cannot detect and restart a hung or deadlocked process.`,
-          autoFixable: true,
+          autoFixable: false,
         });
       }
     });

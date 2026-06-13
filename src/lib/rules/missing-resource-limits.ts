@@ -35,7 +35,7 @@ export const missingResourceLimitsRule: Rule = {
           resourceName: resource.name,
           fieldPath: `spec.containers[${idx}].resources.limits`,
           reason: `Container "${container.name ?? idx}" is missing resource limits for: ${missing}. Without limits a single pod can starve the entire node.`,
-          autoFixable: true,
+          autoFixable: false,
         });
       }
     });

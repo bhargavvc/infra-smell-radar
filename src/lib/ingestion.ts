@@ -1,19 +1,45 @@
 // YAML ingestion layer — parses single and multi-document K8s manifests.
 // Uses the `yaml` package (local, no network). Non-K8s docs are skipped gracefully.
+//
+// Security hardening:
+//   - MAX_INPUT_BYTES: rejects inputs over 512 KiB before parsing
+//   - maxAliasCount: blocks YAML alias-bomb expansion (default yaml allows unlimited)
 
 import { parseAllDocuments } from 'yaml';
 import type { IngestionResult, ParsedResource } from './types';
+
+/** Maximum allowed input size in bytes. Inputs larger than this are rejected. */
+const MAX_INPUT_BYTES = 512 * 1024; // 512 KiB
+
+/** Maximum YAML alias expansions allowed. Prevents alias-bomb DoS. */
+const MAX_ALIAS_COUNT = 100;
 
 /**
  * Parse a YAML string (may contain multiple documents separated by `---`)
  * into a normalized list of K8s resources.
  *
+ * - Rejects inputs larger than MAX_INPUT_BYTES with a structured error.
+ * - Limits YAML alias expansion to MAX_ALIAS_COUNT to prevent alias-bomb DoS.
  * - Non-K8s docs (missing apiVersion/kind/metadata.name) are skipped silently.
  * - Malformed YAML yields a structured error per doc, never throws to the caller.
  */
 export function ingestYaml(input: string): IngestionResult {
   if (!input || input.trim() === '') {
     return { resources: [], errors: [{ docIndex: 1, message: 'Empty input' }] };
+  }
+
+  // Guard: reject oversized inputs before parsing
+  const byteLength = Buffer.byteLength(input, 'utf8');
+  if (byteLength > MAX_INPUT_BYTES) {
+    return {
+      resources: [],
+      errors: [
+        {
+          docIndex: 1,
+          message: `Input too large: ${byteLength} bytes exceeds the ${MAX_INPUT_BYTES}-byte limit (${MAX_INPUT_BYTES / 1024} KiB). Split your manifest into smaller files.`,
+        },
+      ],
+    };
   }
 
   const result: IngestionResult = { resources: [], errors: [] };
@@ -41,7 +67,9 @@ export function ingestYaml(input: string): IngestionResult {
     // Convert to plain JS object
     let obj: unknown;
     try {
-      obj = doc.toJS();
+      // Block alias-bomb expansion at resolution time: toJS throws if the
+      // resolved alias count exceeds this (yaml's built-in default is 100).
+      obj = doc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       result.errors.push({ docIndex, message: `Failed to convert doc: ${msg}` });

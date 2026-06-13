@@ -33,7 +33,7 @@ export const missingReadinessProbeRule: Rule = {
           resourceName: resource.name,
           fieldPath: `spec.containers[${idx}].readinessProbe`,
           reason: `Container "${container.name ?? idx}" has no readinessProbe. Without one, Kubernetes may route traffic to pods that are not yet ready to serve requests.`,
-          autoFixable: true,
+          autoFixable: false,
         });
       }
     });

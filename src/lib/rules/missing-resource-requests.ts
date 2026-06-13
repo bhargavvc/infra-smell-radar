@@ -35,7 +35,7 @@ export const missingResourceRequestsRule: Rule = {
           resourceName: resource.name,
           fieldPath: `spec.containers[${idx}].resources.requests`,
           reason: `Container "${container.name ?? idx}" is missing resource requests for: ${missing}. Without requests the scheduler cannot make informed placement decisions.`,
-          autoFixable: true,
+          autoFixable: false,
         });
       }
     });

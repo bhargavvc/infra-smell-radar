@@ -69,12 +69,18 @@ export function analyze(input: AnalysisInput): AnalysisResult {
     (r) => r.kind === 'HorizontalPodAutoscaler'
   );
 
+  // Build a set of deployment names that are covered by a PDB.
+  // A PDB covers a deployment when its selector.matchLabels.app matches the deployment name.
+  // We exclusively look at the "app" label key, not all arbitrary matchLabels values,
+  // to avoid false suppression on unrelated labels (e.g. version, tier).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pdbTargets = new Set<string>(
     pdbResources.flatMap((pdb) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sel = (pdb.raw as any)?.spec?.selector?.matchLabels ?? {};
-      return Object.values(sel).map(String);
+      // Only the "app" label is used to match the deployment by name
+      const appLabel = sel['app'];
+      return appLabel ? [String(appLabel)] : [];
     })
   );
 
@@ -107,8 +113,8 @@ export function analyze(input: AnalysisInput): AnalysisResult {
   // Step 5: Patch
   const { correctedYaml } = generatePatch(yaml, ingested.resources, findings);
 
-  // Step 6: Cost delta
-  const costDelta = computeCostDelta(ingested.resources);
+  // Step 6: Cost delta (pass findings so over-provisioned containers can show real savings)
+  const costDelta = computeCostDelta(ingested.resources, findings);
 
   const report: AnalysisReport = {
     findings,

@@ -1,5 +1,8 @@
 // Rule: host-network (critical)
-// Fires when spec.hostNetwork = true on a pod/workload.
+// Fires when hostNetwork = true on a pod/workload.
+// fieldPath:
+//   - bare Pod  → "spec.hostNetwork"
+//   - workloads → "spec.template.spec.hostNetwork"
 
 import type { Finding, ParsedResource } from '../types';
 import type { Rule } from '../engine/rule';
@@ -19,6 +22,9 @@ export const hostNetworkRule: Rule = {
     if (!podSpec) return [];
 
     if ((podSpec as AnyObj)?.hostNetwork === true) {
+      const isPod = resource.kind.toLowerCase() === 'pod';
+      const fieldPath = isPod ? 'spec.hostNetwork' : 'spec.template.spec.hostNetwork';
+
       return [
         {
           id: `host-network__${resource.kind}__${resource.name}`,
@@ -27,7 +33,7 @@ export const hostNetworkRule: Rule = {
           severity: 'critical',
           resourceKind: resource.kind,
           resourceName: resource.name,
-          fieldPath: 'spec.hostNetwork',
+          fieldPath,
           reason: `${resource.kind} "${resource.name}" uses the host network namespace. This exposes all host network interfaces to the pod and is a significant security risk.`,
           autoFixable: true,
         },

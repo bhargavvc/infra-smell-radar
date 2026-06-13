@@ -1,7 +1,9 @@
 // Rule: run-as-root (critical)
-// Fires when a container explicitly sets runAsUser: 0, or runAsNonRoot is false/absent
-// and runAsUser is 0 or undefined (defaulting to root).
-// We check: securityContext.runAsUser === 0 OR securityContext.runAsNonRoot === false explicitly.
+// Fires when a container is known to run as root.
+// A container is considered root when:
+//   - runAsUser === 0  (explicit root UID), OR
+//   - runAsNonRoot === false AND there is no positive non-zero runAsUser set.
+// Does NOT fire when runAsUser is a positive non-zero UID, even if runAsNonRoot is absent/false.
 
 import type { Finding, ParsedResource } from '../types';
 import type { Rule } from '../engine/rule';
@@ -33,9 +35,16 @@ export const runAsRootRule: Rule = {
       const runAsUser = cSc?.runAsUser ?? podRunAsUser;
       const runAsNonRoot = cSc?.runAsNonRoot ?? podRunAsNonRoot;
 
+      // If runAsUser is a positive non-zero integer, the container is not root regardless
+      // of what runAsNonRoot says. Only flag as root when:
+      //   1. runAsUser is explicitly 0, or
+      //   2. runAsNonRoot is explicitly false AND runAsUser is not a positive non-zero number.
+      const hasPositiveUid =
+        typeof runAsUser === 'number' && Number.isInteger(runAsUser) && runAsUser > 0;
+
       const isRoot =
         runAsUser === 0 ||
-        runAsNonRoot === false;
+        (runAsNonRoot === false && !hasPositiveUid);
 
       if (isRoot) {
         findings.push({
@@ -47,7 +56,7 @@ export const runAsRootRule: Rule = {
           resourceName: resource.name,
           fieldPath: `spec.containers[${idx}].securityContext.runAsUser`,
           reason: `Container "${container.name ?? idx}" may run as UID 0 (root). Set runAsNonRoot: true and a non-zero runAsUser to enforce least-privilege.`,
-          autoFixable: true,
+          autoFixable: false,
         });
       }
     });

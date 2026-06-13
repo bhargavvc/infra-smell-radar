@@ -33,7 +33,7 @@ export const missingHpaRule: Rule = {
         resourceName: resource.name,
         fieldPath: 'spec.replicas',
         reason: `Deployment "${resource.name}" has a static replica count of ${replicas} but no HorizontalPodAutoscaler was found in the submitted manifest. An HPA allows the workload to scale with load.`,
-        autoFixable: true,
+        autoFixable: false,
       },
     ];
   },

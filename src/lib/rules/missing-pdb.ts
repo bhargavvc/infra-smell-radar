@@ -40,7 +40,7 @@ export const missingPdbRule: Rule = {
         resourceName: resource.name,
         fieldPath: 'metadata.name',
         reason: `${resource.kind} "${resource.name}" has ${replicas} replicas but no PodDisruptionBudget was found in the submitted manifest. A PDB prevents all replicas from being evicted simultaneously during node maintenance.`,
-        autoFixable: true,
+        autoFixable: false,
       },
     ];
   },

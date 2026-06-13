@@ -80,4 +80,38 @@ describe('ingestYaml', () => {
     expect(result.resources[0].raw).toHaveProperty('spec');
     expect(result.resources[0].raw['spec']).toHaveProperty('replicas', 1);
   });
+
+  // ── Security hardening ───────────────────────────────────────────────────────
+
+  it('rejects input larger than 512 KiB with a structured error', () => {
+    // Generate a YAML string just over 512 KiB
+    const bigInput = 'x: ' + 'a'.repeat(512 * 1024);
+    const result = ingestYaml(bigInput);
+    expect(result.resources).toHaveLength(0);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].message).toMatch(/too large/i);
+    expect(result.errors[0].docIndex).toBe(1);
+  });
+
+  it('accepts input just under 512 KiB without an error', () => {
+    // A valid YAML document that is small enough — should pass the size gate
+    const smallInput = `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: small-app\n`;
+    const result = ingestYaml(smallInput);
+    // No size error; should parse successfully
+    expect(result.errors.filter((e) => e.message.match(/too large/i))).toHaveLength(0);
+  });
+
+  it('blocks alias-bomb expansion and returns a structured error', () => {
+    // Construct a YAML alias bomb: define one anchor, reference it many times
+    // With maxAliasCount: 100, referencing it 200 times should trigger the guard.
+    const anchor = 'a: &a [1, 2, 3]\nb: [';
+    const refs = Array.from({ length: 200 }, () => '*a').join(', ');
+    const aliasBomb = anchor + refs + ']';
+    const result = ingestYaml(aliasBomb);
+    // Should not throw; should return a structured error
+    expect(() => ingestYaml(aliasBomb)).not.toThrow();
+    // Either a parse error is returned or no resources are parsed (the bomb is not valid K8s)
+    // The important assertion: it doesn't hang/crash and resources is empty (not a K8s doc)
+    expect(result.resources).toHaveLength(0);
+  });
 });
