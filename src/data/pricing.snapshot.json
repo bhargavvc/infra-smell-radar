@@ -1,0 +1,19 @@
+{
+  "_comment": "Bundled pricing snapshot — Azure Central India, Standard_D2s_v3 baseline. Source: Azure Pricing Calculator (https://azure.microsoft.com/en-us/pricing/calculator/), sampled 2024-12-01. This is a STATIC ESTIMATE — not a live API call. Values in USD/hour.",
+  "snapshotDate": "2024-12-01",
+  "snapshotSource": "Azure Central India — Standard_D2s_v3 baseline (Pay As You Go)",
+  "currency": "USD",
+  "vcpuHourlyUsd": 0.096,
+  "memGibHourlyUsd": 0.012,
+  "hoursPerMonth": 730,
+  "defaultRequests": {
+    "_comment": "Fallback when a container has no resource requests. Conservative default.",
+    "cpuCores": 0.1,
+    "memGib": 0.125
+  },
+  "recommendedRequests": {
+    "_comment": "Suggested requests used for the recommended side of the delta when existing requests are missing.",
+    "cpuCores": 0.1,
+    "memGib": 0.128
+  }
+}
