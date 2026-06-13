@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Infra Smell Radar — dark Bento theme */
+/* Charcoal #0D0F0E + Forest Green #2E5D43 */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-charcoal: #0D0F0E;
+  --color-charcoal-800: #161917;
+  --color-charcoal-700: #1E2220;
+  --color-charcoal-600: #252A27;
+  --color-forest: #2E5D43;
+  --color-forest-light: #3D7A5A;
+  --color-forest-dim: #1E3D2C;
+  --color-cream: #E8EDE9;
+  --color-muted: #8A9E8E;
+
+  /* severity colours */
+  --color-critical: #EF4444;
+  --color-critical-bg: #2D0D0D;
+  --color-high: #F97316;
+  --color-high-bg: #2D1500;
+  --color-medium: #EAB308;
+  --color-medium-bg: #2D2200;
+  --color-low: #3B82F6;
+  --color-low-bg: #0D1A2D;
+
+  /* grade colours */
+  --color-grade-a: #22C55E;
+  --color-grade-b: #84CC16;
+  --color-grade-c: #EAB308;
+  --color-grade-d: #F97316;
+  --color-grade-f: #EF4444;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #0D0F0E;
+  color: #E8EDE9;
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #161917; }
+::-webkit-scrollbar-thumb { background: #2E5D43; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #3D7A5A; }
+
+/* Code/YAML blocks */
+pre, code {
+  font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, monospace;
 }
