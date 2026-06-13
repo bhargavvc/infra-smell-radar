@@ -1,10 +1,42 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+
+/** Split each line into a leading code span + trailing inline-comment span so
+ *  comments (and especially `# TODO`) render in the comment/accent color.
+ *  Purely presentational — copy/download still use the raw `correctedYaml`. */
+function renderLine(line: string, key: number) {
+  const hash = line.indexOf('#');
+  // Treat as a comment only when '#' is not inside a quoted string (good enough for k8s YAML).
+  const before = hash >= 0 ? line.slice(0, hash) : line;
+  const quotes = (before.match(/["']/g) ?? []).length;
+  const isComment = hash >= 0 && quotes % 2 === 0;
+
+  if (!isComment) {
+    return <span key={key} className="block">{line || ' '}</span>;
+  }
+
+  const comment = line.slice(hash);
+  const isTodo = /#\s*TODO/i.test(comment);
+  return (
+    <span key={key} className="block">
+      {before}
+      <span
+        style={{
+          color: isTodo ? 'var(--accent)' : 'var(--faint)',
+          fontWeight: isTodo ? 600 : 400,
+        }}>
+        {comment}
+      </span>
+    </span>
+  );
+}
 
 export default function PatchPanel({ correctedYaml }: { correctedYaml: string }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+
+  const lines = useMemo(() => correctedYaml.split('\n'), [correctedYaml]);
 
   const handleCopy = useCallback(async () => {
     try {
@@ -30,43 +62,42 @@ export default function PatchPanel({ correctedYaml }: { correctedYaml: string })
   }, [correctedYaml]);
 
   return (
-    <div className="rounded-xl border p-5" style={{ backgroundColor: '#161917', borderColor: '#252A27' }}>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold uppercase tracking-widest" style={{ color: '#2E5D43' }}>
-          Corrected YAML Patch
-        </h2>
+    <section className="card card-accent p-5" aria-labelledby="patch-title">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="patch-title" className="panel-title">Corrected YAML Patch</h2>
+          <p className="mt-1 text-[12px]" style={{ color: 'var(--faint)' }}>
+            Auto-fixable smells applied. Review{' '}
+            <span style={{ color: 'var(--accent)' }}># TODO</span> notes, probe paths/ports and resource values before committing.
+          </p>
+        </div>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={handleCopy}
-            className="text-xs px-3 py-1.5 rounded border transition-all"
+            className="btn"
             style={{
-              borderColor: copyFailed ? '#EF4444' : copied ? '#22C55E' : '#2E5D43',
-              color: copyFailed ? '#EF4444' : copied ? '#22C55E' : '#2E5D43',
+              borderColor: copyFailed ? 'var(--critical)' : copied ? 'var(--accent)' : 'var(--border-strong)',
+              color: copyFailed ? 'var(--critical)' : copied ? 'var(--accent)' : 'var(--muted)',
+              backgroundColor: 'transparent',
             }}>
-            {copyFailed ? 'Copy failed' : copied ? 'Copied!' : 'Copy'}
+            {copyFailed ? 'Copy failed' : copied ? 'Copied' : 'Copy'}
           </button>
-          <button
-            onClick={handleDownload}
-            className="text-xs px-3 py-1.5 rounded border transition-colors"
-            style={{ borderColor: '#2E5D43', color: '#2E5D43' }}>
+          <button type="button" onClick={handleDownload} className="btn btn-ghost">
             Download .yaml
           </button>
         </div>
+      </header>
+
+      <div
+        className="overflow-auto rounded-[8px]"
+        style={{ backgroundColor: 'var(--inset)', border: '1px solid var(--border)', maxHeight: 420 }}>
+        <pre
+          className="mono p-4 text-[13px]"
+          style={{ color: 'var(--text)', lineHeight: 1.65, whiteSpace: 'pre', tabSize: 2 }}>
+          {lines.map((l, i) => renderLine(l, i))}
+        </pre>
       </div>
-      <pre
-        className="text-xs rounded-lg p-4 overflow-auto font-mono leading-relaxed"
-        style={{
-          backgroundColor: '#0D0F0E',
-          border: '1px solid #252A27',
-          color: '#E8EDE9',
-          maxHeight: '360px',
-          whiteSpace: 'pre',
-        }}>
-        {correctedYaml}
-      </pre>
-      <p className="text-xs mt-2" style={{ color: '#3D7A5A' }}>
-        Auto-fixable smells have been applied. Review probe paths/ports and resource values before committing.
-      </p>
-    </div>
+    </section>
   );
 }

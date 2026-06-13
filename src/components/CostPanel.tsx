@@ -20,63 +20,78 @@ export default function CostPanel({ costDelta }: { costDelta: CostDelta }) {
   const stale = isSnapshotStale(snapshotDate);
 
   return (
-    <div className="rounded-xl border p-5 h-full" style={{ backgroundColor: '#161917', borderColor: '#252A27' }}>
-      <h2 className="text-sm font-semibold uppercase tracking-widest mb-4" style={{ color: '#2E5D43' }}>
-        Monthly Cost Delta
-      </h2>
+    <section className="card flex flex-col p-5" aria-labelledby="cost-title">
+      <header className="mb-4 flex items-center justify-between">
+        <h2 id="cost-title" className="panel-title">Monthly Cost</h2>
+        {hasSavings && (
+          <span
+            className="rounded px-2 py-0.5 text-[11px] font-semibold"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            save {usd(savingsUsd)}/mo
+          </span>
+        )}
+      </header>
 
-      {/* Cost comparison */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="rounded-lg p-3" style={{ backgroundColor: '#1E2220' }}>
-          <div className="text-xs mb-1" style={{ color: '#A8BDA8' }}>Current (as submitted)</div>
-          <div className="text-xl font-bold" style={{ color: '#E8EDE9' }}>{usd(currentMonthlyUsd)}</div>
-          <div className="text-xs" style={{ color: '#A8BDA8' }}>/ month</div>
+      {/* Current → Recommended */}
+      <div className="flex items-stretch gap-2">
+        <div className="flex-1 rounded-[8px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
+          <div className="text-[11px]" style={{ color: 'var(--muted)' }}>Current</div>
+          <div className="mono mt-1 text-[20px] font-semibold tracking-tight text-text">{usd(currentMonthlyUsd)}</div>
+          <div className="text-[11px]" style={{ color: 'var(--faint)' }}>/ month, as submitted</div>
         </div>
-        <div className="rounded-lg p-3" style={{ backgroundColor: '#1E2220' }}>
-          <div className="text-xs mb-1" style={{ color: '#A8BDA8' }}>Recommended</div>
-          <div className="text-xl font-bold" style={{ color: recommendedMonthlyUsd < currentMonthlyUsd ? '#22C55E' : '#E8EDE9' }}>
+        <div className="flex items-center" aria-hidden="true" style={{ color: 'var(--faint)' }}>
+          &#x2192;
+        </div>
+        <div
+          className="flex-1 rounded-[8px] p-3"
+          style={{
+            backgroundColor: hasSavings ? 'var(--accent-soft)' : 'var(--surface-2)',
+            border: hasSavings ? '1px solid color-mix(in srgb, var(--accent) 30%, transparent)' : '1px solid transparent',
+          }}>
+          <div className="text-[11px]" style={{ color: hasSavings ? 'var(--accent)' : 'var(--muted)' }}>Recommended</div>
+          <div
+            className="mono mt-1 text-[20px] font-semibold tracking-tight"
+            style={{ color: recommendedMonthlyUsd < currentMonthlyUsd ? 'var(--accent)' : 'var(--text)' }}>
             {usd(recommendedMonthlyUsd)}
           </div>
-          <div className="text-xs" style={{ color: '#A8BDA8' }}>/ month</div>
+          <div className="text-[11px]" style={{ color: 'var(--faint)' }}>/ month, optimized</div>
         </div>
       </div>
 
-      {/* Savings callout */}
-      <div
-        className="rounded-lg p-3 mb-4"
-        style={{
-          backgroundColor: hasSavings ? '#0D2D1A' : '#1E2220',
-          border: `1px solid ${hasSavings ? '#22C55E30' : '#252A27'}`,
-        }}>
-        <div className="flex items-center justify-between">
-          <span className="text-sm" style={{ color: hasSavings ? '#22C55E' : '#A8BDA8' }}>
-            {hasSavings ? 'Estimated monthly savings' : 'No savings identified'}
-          </span>
-          {hasSavings && (
-            <span className="text-lg font-bold" style={{ color: '#22C55E' }}>
-              {usd(savingsUsd)}
-            </span>
-          )}
-        </div>
-      </div>
+      {!hasSavings && (
+        <p className="mt-3 text-[12px]" style={{ color: 'var(--muted)' }}>
+          No resource-sizing savings identified.
+        </p>
+      )}
 
-      {/* Stale snapshot warning */}
+      {/* Stale snapshot warning — kept */}
       {stale && (
         <div
-          className="rounded-lg px-3 py-2 mb-3 text-xs"
-          style={{ backgroundColor: '#2D2200', border: '1px solid #EAB30850', color: '#EAB308' }}>
-          &#9888; pricing estimate is stale (snapshot {snapshotDate})
+          role="note"
+          className="mt-3 rounded-[8px] px-3 py-2 text-[12px]"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--medium) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--medium) 45%, transparent)',
+            color: 'var(--medium)',
+          }}>
+          &#9888; Pricing estimate is stale (snapshot {snapshotDate}).
         </div>
       )}
 
-      {/* Snapshot info */}
-      <div className="text-xs space-y-1" style={{ color: '#3D7A5A' }}>
-        <div>Snapshot date: <span style={{ color: '#E8EDE9' }}>{snapshotDate}</span></div>
-        <div>Source: <span style={{ color: '#A8BDA8' }}>{snapshotSource}</span></div>
-        <div className="mt-2 leading-relaxed" style={{ color: '#3D7A5A' }}>
-          Estimate based on CPU/memory requests &times; hourly rates &times; 730h/month. Not an invoice.
+      {/* Snapshot provenance */}
+      <dl className="mt-4 space-y-1.5 border-t pt-3 text-[12px]" style={{ borderColor: 'var(--border)' }}>
+        <div className="flex justify-between gap-3">
+          <dt style={{ color: 'var(--faint)' }}>Snapshot</dt>
+          <dd className="mono" style={{ color: 'var(--muted)' }}>{snapshotDate}</dd>
         </div>
-      </div>
-    </div>
+        <div className="flex justify-between gap-3">
+          <dt style={{ color: 'var(--faint)' }}>Source</dt>
+          <dd className="text-right" style={{ color: 'var(--muted)' }}>{snapshotSource}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--faint)' }}>
+        CPU/memory requests &times; hourly rate &times; 730h. An estimate, not an invoice.
+      </p>
+    </section>
   );
 }

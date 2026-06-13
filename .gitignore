@@ -43,3 +43,6 @@ next-env.d.ts
 # local databases (stretch)
 *.db
 *.sqlite
+
+# local design/verification screenshots
+_design/

@@ -2,105 +2,110 @@
 
 import type { Finding, Severity } from '../lib/types';
 
-const SEVERITY_CONFIG: Record<Severity, { label: string; color: string; bg: string; border: string }> = {
-  critical: { label: 'CRITICAL', color: '#EF4444', bg: '#2D0D0D', border: '#EF4444' },
-  high:     { label: 'HIGH',     color: '#F97316', bg: '#2D1500', border: '#F97316' },
-  medium:   { label: 'MEDIUM',   color: '#EAB308', bg: '#2D2200', border: '#EAB308' },
-  low:      { label: 'LOW',      color: '#3B82F6', bg: '#0D1A2D', border: '#3B82F6' },
+const SEVERITY: Record<Severity, { label: string; color: string }> = {
+  critical: { label: 'Critical', color: 'var(--critical)' },
+  high: { label: 'High', color: 'var(--high)' },
+  medium: { label: 'Medium', color: 'var(--medium)' },
+  low: { label: 'Low', color: 'var(--low)' },
 };
 
-function SeverityBadge({ severity }: { severity: Severity }) {
-  const { label, color, bg, border } = SEVERITY_CONFIG[severity];
-  return (
-    <span
-      className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider"
-      style={{ color, backgroundColor: bg, border: `1px solid ${border}30` }}>
-      {label}
-    </span>
-  );
-}
+const ORDER: Severity[] = ['critical', 'high', 'medium', 'low'];
 
-function FindingCard({ finding }: { finding: Finding }) {
-  const { color } = SEVERITY_CONFIG[finding.severity];
+function FindingRow({ finding }: { finding: Finding }) {
+  const color = SEVERITY[finding.severity].color;
   return (
-    <div
-      className="rounded-lg p-3 mb-2 transition-colors"
-      style={{ backgroundColor: '#1E2220', border: `1px solid ${color}20` }}>
-      <div className="flex items-start gap-2 mb-1.5">
-        <SeverityBadge severity={finding.severity} />
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold leading-tight truncate" style={{ color: '#E8EDE9' }}>
-            {finding.ruleName}
-          </div>
-          <div className="text-xs mt-0.5" style={{ color: '#A8BDA8' }}>
-            {finding.resourceKind}/{finding.resourceName}
-            {finding.fieldPath && (
-              <> &middot; <code className="font-mono" style={{ color: '#3D7A5A' }}>{finding.fieldPath}</code></>
+    <li
+      className="group relative rounded-[8px] pl-3.5 pr-3 py-2.5 transition-colors"
+      style={{
+        backgroundColor: 'var(--surface-2)',
+        borderLeft: `2px solid ${color}`,
+      }}>
+      <div className="flex items-start gap-2">
+        <span
+          aria-hidden="true"
+          className="mt-[7px] shrink-0 rounded-full"
+          style={{ width: 6, height: 6, backgroundColor: color }}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[13.5px] font-semibold leading-tight text-text">
+              {finding.ruleName}
+            </span>
+            {finding.autoFixable && (
+              <span
+                className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                auto-fix
+              </span>
             )}
           </div>
+          <div className="mono mt-1 text-[11.5px] leading-tight truncate" style={{ color: 'var(--faint)' }}>
+            {finding.resourceKind}/{finding.resourceName}
+            {finding.fieldPath ? ` · ${finding.fieldPath}` : ''}
+          </div>
+          <p className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
+            {finding.reason}
+          </p>
         </div>
-        {finding.autoFixable && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded shrink-0"
-            style={{ backgroundColor: '#1E3D2C', color: '#3D7A5A', border: '1px solid #2E5D4330' }}>
-            auto-fix
-          </span>
-        )}
       </div>
-      <p className="text-xs leading-relaxed" style={{ color: '#A8BDA8' }}>
-        {finding.reason}
-      </p>
-    </div>
+    </li>
   );
 }
 
 export default function FindingsPanel({ findings }: { findings: Finding[] }) {
-  const severities: Severity[] = ['critical', 'high', 'medium', 'low'];
-
-  const grouped = severities.reduce((acc, sev) => {
+  const grouped = ORDER.reduce((acc, sev) => {
     acc[sev] = findings.filter((f) => f.severity === sev);
     return acc;
   }, {} as Record<Severity, Finding[]>);
 
   return (
-    <div className="rounded-xl border p-5 h-full" style={{ backgroundColor: '#161917', borderColor: '#252A27' }}>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold uppercase tracking-widest" style={{ color: '#2E5D43' }}>
-          Findings
-        </h2>
-        <span className="text-xs" style={{ color: '#A8BDA8' }}>
+    <section className="card flex min-h-0 flex-col p-5" aria-labelledby="findings-title">
+      <header className="mb-3 flex items-center justify-between">
+        <h2 id="findings-title" className="panel-title">Findings</h2>
+        <span className="text-[12px]" style={{ color: 'var(--faint)' }}>
           {findings.length} total
         </span>
-      </div>
+      </header>
 
       {findings.length === 0 ? (
-        <div className="text-center py-10">
-          <div className="text-2xl mb-2">&#x2713;</div>
-          <p className="text-sm" style={{ color: '#22C55E' }}>No smells detected</p>
-          <p className="text-xs mt-1" style={{ color: '#A8BDA8' }}>This manifest passes all 14 rules</p>
+        <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+          <div
+            className="mb-3 flex h-11 w-11 items-center justify-center rounded-full text-lg"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            aria-hidden="true">
+            &#x2713;
+          </div>
+          <p className="text-[14px] font-semibold" style={{ color: 'var(--accent)' }}>No smells detected</p>
+          <p className="mt-1 text-[12px]" style={{ color: 'var(--muted)' }}>This manifest passes all rules</p>
         </div>
       ) : (
         <div
-          className="overflow-y-auto"
-          style={{ maxHeight: '600px' }}
+          className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2"
           tabIndex={0}
-          aria-label="Findings list">
-          {severities.map((sev) => {
+          aria-label="Findings list, grouped by severity">
+          {ORDER.map((sev) => {
             const group = grouped[sev];
             if (group.length === 0) return null;
-            const { color } = SEVERITY_CONFIG[sev];
+            const { label, color } = SEVERITY[sev];
             return (
-              <div key={sev} className="mb-4">
-                <div className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color }}>
-                  {sev} ({group.length})
+              <div key={sev} className="mb-4 last:mb-0">
+                <div className="sticky top-0 z-10 mb-2 flex items-center gap-2 py-1" style={{ backgroundColor: 'var(--surface)' }}>
+                  <span aria-hidden="true" className="rounded-full" style={{ width: 7, height: 7, backgroundColor: color }} />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color }}>
+                    {label}
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--faint)' }}>{group.length}</span>
                 </div>
-                {group.map((f) => (
-                  <FindingCard key={f.id} finding={f} />
-                ))}
+                <ul className="space-y-2">
+                  {group.map((f) => (
+                    <FindingRow key={f.id} finding={f} />
+                  ))}
+                </ul>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

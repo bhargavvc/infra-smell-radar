@@ -1,18 +1,85 @@
 'use client';
 
 import { useState, useRef, useCallback } from 'react';
-import { analyzeYaml } from '../app/actions/analyze';
-import type { AnalysisReport, Finding } from '../lib/types';
+import { analyze } from '../lib/analysis';
+import type { AnalysisReport, Finding, Severity } from '../lib/types';
 import FindingsPanel from './FindingsPanel';
-import GradeBadge from './GradeBadge';
+import { gradeColor } from './GradeBadge';
 import PatchPanel from './PatchPanel';
 import CostPanel from './CostPanel';
+
+/** Inline example manifest (mirrors examples/bad-manifest.yaml) for "load example".
+ *  Kept local so the app makes zero network/file requests at runtime. */
+const EXAMPLE_YAML = `# BAD MANIFEST — trips most rules intentionally for demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insecure-api
+  labels:
+    app: insecure-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: insecure-api
+  template:
+    metadata:
+      labels:
+        app: insecure-api
+    spec:
+      hostNetwork: true
+      containers:
+        - name: api
+          image: mycompany/api:latest
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          volumeMounts:
+            - name: host-data
+              mountPath: /data
+      volumes:
+        - name: host-data
+          hostPath:
+            path: /var/data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insecure-api-svc
+spec:
+  type: LoadBalancer
+  selector:
+    app: insecure-api
+  ports:
+    - port: 80
+      targetPort: 8080
+`;
+
+function RadarLogo() {
+  return (
+    <div
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+      style={{
+        background: 'linear-gradient(155deg, var(--accent) 0%, var(--accent-deep) 100%)',
+        boxShadow: '0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent)',
+      }}
+      aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06140D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="4.5" />
+        <path d="M12 12 L19 6" />
+      </svg>
+    </div>
+  );
+}
 
 export default function RadarClient() {
   const [yaml, setYaml] = useState('');
   const [report, setReport] = useState<AnalysisReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleAnalyze = useCallback(async (input: string) => {
@@ -21,7 +88,7 @@ export default function RadarClient() {
     setError(null);
     setReport(null);
     try {
-      const result = await analyzeYaml(input);
+      const result = analyze({ yaml: input });
       if (result.ok) {
         setReport(result.report);
       } else {
@@ -34,9 +101,7 @@ export default function RadarClient() {
     }
   }, []);
 
-  const handleFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const readFile = useCallback((file: File) => {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = ev.target?.result as string;
@@ -46,222 +111,361 @@ export default function RadarClient() {
     reader.readAsText(file);
   }, [handleAnalyze]);
 
+  const handleFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readFile(file);
+  }, [readFile]);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) readFile(file);
+  }, [readFile]);
+
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     handleAnalyze(yaml);
   }, [yaml, handleAnalyze]);
 
+  const handleClear = useCallback(() => {
+    setYaml('');
+    setReport(null);
+    setError(null);
+  }, []);
+
+  const loadExample = useCallback(() => {
+    setYaml(EXAMPLE_YAML);
+    handleAnalyze(EXAMPLE_YAML);
+  }, [handleAnalyze]);
+
+  const hasResults = report !== null;
+
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#0D0F0E', color: '#E8EDE9' }}>
-      {/* Header */}
-      <header className="border-b px-6 py-4" style={{ borderColor: '#252A27' }}>
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <div className="flex min-h-screen flex-col" style={{ backgroundColor: 'var(--bg)' }}>
+      {/* ── App bar ─────────────────────────────────────────────────────────── */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur"
+        style={{
+          borderColor: 'var(--border)',
+          backgroundColor: 'color-mix(in srgb, var(--bg) 82%, transparent)',
+        }}>
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 px-5">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded flex items-center justify-center text-lg font-bold"
-              style={{ backgroundColor: '#2E5D43' }}>
-              R
-            </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight" style={{ color: '#E8EDE9' }}>
-                Infra Smell Radar
-              </h1>
-              <p className="text-xs" style={{ color: '#A8BDA8' }}>
-                Local K8s YAML static analyzer — deterministic rules, zero network
+            <RadarLogo />
+            <div className="leading-tight">
+              <h1 className="text-[18px] font-semibold tracking-tight text-text">Infra Smell Radar</h1>
+              <p className="text-[11.5px]" style={{ color: 'var(--faint)' }}>
+                Local K8s YAML static analysis &middot; deterministic, zero network
               </p>
             </div>
           </div>
-          {report && (
-            <GradeBadge grade={report.grade} score={report.score} large />
+          {hasResults && (
+            <button type="button" onClick={handleClear} className="btn btn-ghost">
+              <span aria-hidden="true">+</span> New scan
+            </button>
           )}
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        {/* Input Panel */}
-        <section className="rounded-xl border p-5 mb-6"
-          style={{ backgroundColor: '#161917', borderColor: '#252A27' }}>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold uppercase tracking-widest" style={{ color: '#2E5D43' }}>
-              Kubernetes YAML Input
-            </h2>
-            <label
-              htmlFor="file-upload"
-              className="cursor-pointer text-xs px-3 py-1.5 rounded border transition-colors hover:border-[#3D7A5A]"
-              style={{ borderColor: '#2E5D43', color: '#2E5D43' }}>
-              Upload .yaml / .yml
-              <input
-                id="file-upload"
-                ref={fileRef}
-                type="file"
-                accept=".yaml,.yml,.json"
-                className="hidden"
-                onChange={handleFile}
-              />
-            </label>
-          </div>
-          <form onSubmit={handleSubmit}>
-            <label htmlFor="yaml-input" className="sr-only">
-              Kubernetes YAML input
-            </label>
-            <textarea
-              id="yaml-input"
-              value={yaml}
-              onChange={(e) => setYaml(e.target.value)}
-              placeholder="Paste your Kubernetes manifest here (multi-document YAML with --- separators supported)..."
-              rows={14}
-              className="w-full rounded-lg p-3 text-sm resize-y outline-none font-mono transition-colors"
-              style={{
-                backgroundColor: '#0D0F0E',
-                color: '#E8EDE9',
-                border: '1px solid #252A27',
-                caretColor: '#2E5D43',
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = '#2E5D43';
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = '#252A27';
-              }}
+      {/* ── Body ────────────────────────────────────────────────────────────── */}
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-6">
+        {!hasResults ? (
+          <EmptyState
+            yaml={yaml}
+            setYaml={setYaml}
+            loading={loading}
+            error={error}
+            dragging={dragging}
+            setDragging={setDragging}
+            onSubmit={handleSubmit}
+            onDrop={handleDrop}
+            onClear={handleClear}
+            onPickFile={() => fileRef.current?.click()}
+            onLoadExample={loadExample}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+            {/* Collapsed input rail */}
+            <InputRail
+              yaml={yaml}
+              setYaml={setYaml}
+              loading={loading}
+              onSubmit={handleSubmit}
+              onClear={handleClear}
+              resourceCount={report.resourceCount}
+              findingsCount={report.findings.length}
             />
-            <div className="flex items-center gap-3 mt-3">
-              <button
-                type="submit"
-                disabled={loading || !yaml.trim()}
-                className="px-5 py-2 rounded-lg font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E5D43] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161917]"
-                style={{
-                  backgroundColor: '#2E5D43',
-                  color: '#E8EDE9',
-                }}>
-                {loading ? 'Analyzing...' : 'Analyze'}
-              </button>
-              {yaml && (
-                <button
-                  type="button"
-                  onClick={() => { setYaml(''); setReport(null); setError(null); }}
-                  className="px-4 py-2 rounded-lg text-sm transition-colors"
-                  style={{ color: '#A8BDA8' }}>
-                  Clear
-                </button>
-              )}
-              {report && (
-                <span className="text-xs ml-auto" style={{ color: '#A8BDA8' }}>
-                  {report.resourceCount} resource{report.resourceCount !== 1 ? 's' : ''} analyzed
-                  {' '}&middot; {report.findings.length} finding{report.findings.length !== 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
-          </form>
-          {error && (
-            <div
-              role="alert"
-              className="mt-3 rounded-lg p-3 text-sm"
-              style={{ backgroundColor: '#2D0D0D', color: '#EF4444', border: '1px solid #EF4444' }}>
-              {error}
-            </div>
-          )}
-        </section>
 
-        {/* Bento grid — four output cells */}
-        {report && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
-            {/* Output 1: Findings */}
-            <div className="lg:row-span-2">
-              <FindingsPanel findings={report.findings} />
-            </div>
-
-            {/* Output 2: Grade */}
-            <div>
-              <GradeCell grade={report.grade} score={report.score} findings={report.findings} />
-            </div>
-
-            {/* Output 4: Cost */}
-            <div>
+            {/* Bento results */}
+            <div className="grid min-w-0 animate-fade-up grid-cols-1 gap-4 xl:grid-cols-2">
+              <GradeCard
+                grade={report.grade}
+                score={report.score}
+                findings={report.findings}
+                resourceCount={report.resourceCount}
+              />
+              <div className="row-span-2 min-h-0 xl:max-h-[560px]">
+                <FindingsPanel findings={report.findings} />
+              </div>
               <CostPanel costDelta={report.costDelta} />
-            </div>
-
-            {/* Output 3: Patch — full width below */}
-            <div className="lg:col-span-2">
-              <PatchPanel correctedYaml={report.correctedYaml} />
-            </div>
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!report && !loading && !error && (
-          <div className="rounded-xl border p-16 text-center" style={{ borderColor: '#252A27', borderStyle: 'dashed' }}>
-            <div className="text-4xl mb-4 opacity-30" aria-hidden="true">&#x2192;</div>
-            <p className="text-sm" style={{ color: '#A8BDA8' }}>
-              Paste or upload a Kubernetes manifest to see the analysis
-            </p>
-            <p className="text-xs mt-2" style={{ color: '#3D7A5A' }}>
-              14 rules &middot; A-F grade &middot; corrected YAML &middot; cost delta
-            </p>
-          </div>
-        )}
-
-        {loading && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="rounded-xl border p-16 text-center"
-            style={{ borderColor: '#252A27' }}>
-            <div className="text-sm animate-pulse" style={{ color: '#2E5D43' }}>
-              Running deterministic analysis...
+              <div className="xl:col-span-2">
+                <PatchPanel correctedYaml={report.correctedYaml} />
+              </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* Hidden file input shared by both states */}
+      <input
+        id="file-upload"
+        ref={fileRef}
+        type="file"
+        accept=".yaml,.yml,.json"
+        className="hidden"
+        onChange={handleFile}
+      />
     </div>
   );
 }
 
-// ── GradeCell (inline — small component, not worth a separate file) ──────────
-function GradeCell({ grade, score, findings }: {
+/* ── Empty state — centered hero input ─────────────────────────────────────── */
+function EmptyState({
+  yaml, setYaml, loading, error, dragging, setDragging,
+  onSubmit, onDrop, onClear, onPickFile, onLoadExample,
+}: {
+  yaml: string;
+  setYaml: (v: string) => void;
+  loading: boolean;
+  error: string | null;
+  dragging: boolean;
+  setDragging: (v: boolean) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
+  onClear: () => void;
+  onPickFile: () => void;
+  onLoadExample: () => void;
+}) {
+  return (
+    <div className="mx-auto flex max-w-[760px] flex-col items-center pt-6 sm:pt-12">
+      <div className="mb-6 text-center">
+        <h2 className="text-[26px] font-semibold tracking-tight text-text">Scan a Kubernetes manifest</h2>
+        <p className="mx-auto mt-2 max-w-[520px] text-[14px]" style={{ color: 'var(--muted)' }}>
+          Paste or drop YAML to get a grade, ranked findings, a corrected patch and a monthly cost delta — all computed locally.
+        </p>
+      </div>
+
+      <form onSubmit={onSubmit} className="card w-full p-5" style={{ boxShadow: 'var(--elev-lg)' }}>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="panel-title">Kubernetes YAML</span>
+          <button
+            type="button"
+            onClick={onPickFile}
+            className="btn btn-ghost">
+            Upload .yaml / .yml
+          </button>
+        </div>
+
+        <label htmlFor="yaml-input" className="sr-only">Kubernetes YAML input</label>
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className="relative rounded-[10px] transition-colors"
+          style={{ outline: dragging ? '1.5px dashed var(--accent)' : '1px solid transparent', outlineOffset: 2 }}>
+          <textarea
+            id="yaml-input"
+            value={yaml}
+            onChange={(e) => setYaml(e.target.value)}
+            placeholder="Paste your manifest here — multi-document YAML with --- separators is supported…"
+            rows={12}
+            spellCheck={false}
+            className="mono w-full resize-y rounded-[10px] p-3.5 text-[13px] outline-none"
+            style={{
+              backgroundColor: 'var(--inset)',
+              color: 'var(--text)',
+              border: '1px solid var(--border)',
+              caretColor: 'var(--accent)',
+              lineHeight: 1.6,
+            }}
+          />
+          {dragging && (
+            <div
+              className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[10px] text-[13px] font-medium"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent)' }}>
+              Drop file to analyze
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="submit" disabled={loading || !yaml.trim()} className="btn btn-primary px-5 py-2.5">
+            {loading ? 'Analyzing…' : 'Analyze manifest'}
+          </button>
+          <button type="button" onClick={onLoadExample} disabled={loading} className="btn btn-ghost px-3 py-2.5">
+            Load example
+          </button>
+          {yaml && (
+            <button type="button" onClick={onClear} className="btn px-3 py-2.5" style={{ color: 'var(--faint)', backgroundColor: 'transparent' }}>
+              Clear
+            </button>
+          )}
+          <span className="ml-auto text-[11.5px]" style={{ color: 'var(--faint)' }}>
+            14 rules &middot; A–F grade &middot; patch &middot; cost
+          </span>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-3 rounded-[8px] p-3 text-[13px]"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--critical) 12%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--critical) 50%, transparent)',
+              color: 'var(--critical)',
+            }}>
+            {error}
+          </div>
+        )}
+        {loading && !error && (
+          <div role="status" aria-live="polite" className="mt-3 text-[12.5px] animate-pulse-soft" style={{ color: 'var(--accent)' }}>
+            Running deterministic analysis…
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}
+
+/* ── Collapsed input rail (results state) ──────────────────────────────────── */
+function InputRail({
+  yaml, setYaml, loading, onSubmit, onClear, resourceCount, findingsCount,
+}: {
+  yaml: string;
+  setYaml: (v: string) => void;
+  loading: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+  onClear: () => void;
+  resourceCount: number;
+  findingsCount: number;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="card flex h-fit flex-col p-4 lg:sticky lg:top-[72px]">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="panel-title">Manifest</span>
+        <span className="text-[11px]" style={{ color: 'var(--faint)' }}>
+          {resourceCount} res &middot; {findingsCount} found
+        </span>
+      </div>
+      <label htmlFor="yaml-input" className="sr-only">Kubernetes YAML input</label>
+      <textarea
+        id="yaml-input"
+        value={yaml}
+        onChange={(e) => setYaml(e.target.value)}
+        spellCheck={false}
+        rows={16}
+        className="mono w-full resize-y rounded-[8px] p-3 text-[12px] outline-none"
+        style={{
+          backgroundColor: 'var(--inset)',
+          color: 'var(--text)',
+          border: '1px solid var(--border)',
+          caretColor: 'var(--accent)',
+          lineHeight: 1.55,
+          maxHeight: '60vh',
+        }}
+      />
+      <div className="mt-3 flex items-center gap-2">
+        <button type="submit" disabled={loading || !yaml.trim()} className="btn btn-primary flex-1 py-2">
+          {loading ? 'Analyzing…' : 'Re-analyze'}
+        </button>
+        <button type="button" onClick={onClear} className="btn btn-ghost py-2">
+          Clear
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/* ── Hero grade card ───────────────────────────────────────────────────────── */
+function GradeCard({ grade, score, findings, resourceCount }: {
   grade: AnalysisReport['grade'];
   score: number;
   findings: Finding[];
+  resourceCount: number;
 }) {
-  const counts = {
+  const counts: Record<Severity, number> = {
     critical: findings.filter((f) => f.severity === 'critical').length,
     high: findings.filter((f) => f.severity === 'high').length,
     medium: findings.filter((f) => f.severity === 'medium').length,
     low: findings.filter((f) => f.severity === 'low').length,
   };
+  const color = gradeColor(grade);
+  const total = findings.length || 1;
+
+  const segs: { sev: Severity; label: string; count: number; color: string }[] = [
+    { sev: 'critical', label: 'Critical', count: counts.critical, color: 'var(--critical)' },
+    { sev: 'high', label: 'High', count: counts.high, color: 'var(--high)' },
+    { sev: 'medium', label: 'Medium', count: counts.medium, color: 'var(--medium)' },
+    { sev: 'low', label: 'Low', count: counts.low, color: 'var(--low)' },
+  ];
 
   return (
-    <div className="rounded-xl border p-5 h-full" style={{ backgroundColor: '#161917', borderColor: '#252A27' }}>
-      <h2 className="text-sm font-semibold uppercase tracking-widest mb-4" style={{ color: '#2E5D43' }}>
-        Overall Grade
-      </h2>
-      <div className="flex items-center gap-6 mb-5">
-        <GradeBadge grade={grade} score={score} large />
-        <div>
-          <div className="text-xs mb-1" style={{ color: '#A8BDA8' }}>Score</div>
-          <div className="text-2xl font-bold">{score}/100</div>
+    <section className="card card-accent flex flex-col p-5" aria-labelledby="grade-title">
+      <header className="mb-4 flex items-center justify-between">
+        <h2 id="grade-title" className="panel-title">Overall Grade</h2>
+        <span className="text-[12px]" style={{ color: 'var(--faint)' }}>
+          {resourceCount} resource{resourceCount !== 1 ? 's' : ''} &middot; {findings.length} finding{findings.length !== 1 ? 's' : ''}
+        </span>
+      </header>
+
+      <div className="flex items-center gap-5">
+        <div
+          className="flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-[16px]"
+          style={{
+            backgroundColor: 'color-mix(in srgb, ' + color + ' 12%, transparent)',
+            border: `1.5px solid color-mix(in srgb, ${color} 50%, transparent)`,
+          }}
+          aria-label={`Grade ${grade}, score ${score} of 100`}>
+          <span style={{ fontSize: 'var(--fs-grade)', fontWeight: 700, color, lineHeight: 1 }}>{grade}</span>
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-1.5">
+            <span className="mono text-[30px] font-semibold tracking-tight text-text">{score}</span>
+            <span className="mono text-[15px]" style={{ color: 'var(--faint)' }}>/ 100</span>
+          </div>
+          <p className="mt-1 text-[12px] leading-snug" style={{ color: 'var(--muted)' }}>
+            Score = max(0, 100 − Σ severity penalties)
+          </p>
         </div>
       </div>
 
-      {/* Severity breakdown */}
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        {[
-          { label: 'Critical', count: counts.critical, color: '#EF4444', bg: '#2D0D0D', weight: '×25' },
-          { label: 'High', count: counts.high, color: '#F97316', bg: '#2D1500', weight: '×10' },
-          { label: 'Medium', count: counts.medium, color: '#EAB308', bg: '#2D2200', weight: '×4' },
-          { label: 'Low', count: counts.low, color: '#3B82F6', bg: '#0D1A2D', weight: '×1' },
-        ].map(({ label, count, color, bg, weight }) => (
-          <div key={label} className="rounded-lg px-3 py-2 flex items-center justify-between"
-            style={{ backgroundColor: bg, border: `1px solid ${color}20` }}>
-            <span style={{ color }}>{label}</span>
-            <span className="font-bold" style={{ color }}>
-              {count} <span className="font-normal opacity-60">{weight}</span>
-            </span>
+      {/* Stacked severity bar */}
+      <div className="mt-5 flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--surface-2)' }} aria-hidden="true">
+        {findings.length > 0 && segs.map((s) =>
+          s.count > 0 ? (
+            <div key={s.sev} style={{ width: `${(s.count / total) * 100}%`, backgroundColor: s.color }} />
+          ) : null
+        )}
+      </div>
+
+      {/* Severity counts */}
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {segs.map((s) => (
+          <div
+            key={s.sev}
+            className="rounded-[8px] px-2.5 py-2 text-center"
+            style={{ backgroundColor: 'var(--surface-2)' }}>
+            <div className="flex items-center justify-center gap-1.5">
+              <span aria-hidden="true" className="rounded-full" style={{ width: 6, height: 6, backgroundColor: s.color }} />
+              <span className="text-[18px] font-semibold leading-none" style={{ color: s.count > 0 ? 'var(--text)' : 'var(--faint)' }}>
+                {s.count}
+              </span>
+            </div>
+            <div className="mt-1 text-[10.5px] uppercase tracking-wide" style={{ color: 'var(--faint)' }}>{s.label}</div>
           </div>
         ))}
       </div>
-
-      <div className="mt-3 text-xs" style={{ color: '#3D7A5A' }}>
-        Score = max(0, 100 &minus; &Sigma; penalties) &middot; Azure Central India pricing snapshot 2024-12-01
-      </div>
-    </div>
+    </section>
   );
 }
