@@ -1,0 +1,47 @@
+# BAD MANIFEST — trips most rules intentionally for demo
+# Paste this into Infra Smell Radar to see a bad score.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insecure-api
+  labels:
+    app: insecure-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: insecure-api
+  template:
+    metadata:
+      labels:
+        app: insecure-api
+    spec:
+      hostNetwork: true
+      containers:
+        - name: api
+          image: mycompany/api:latest
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          # No livenessProbe, no readinessProbe
+          # No resource requests or limits
+          volumeMounts:
+            - name: host-data
+              mountPath: /data
+      volumes:
+        - name: host-data
+          hostPath:
+            path: /var/data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insecure-api-svc
+spec:
+  type: LoadBalancer
+  selector:
+    app: insecure-api
+  ports:
+    - port: 80
+      targetPort: 8080

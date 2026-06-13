@@ -1,0 +1,45 @@
+# MIXED MANIFEST — some rules pass, some fail; demonstrates mid-range grade
+# Paste into Infra Smell Radar to see a mid-band score (B or C).
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp
+  labels:
+    app: webapp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: webapp
+  template:
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.25.3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          # Missing liveness and readiness probes
+          # Missing HPA (replicas: 2 but no HPA)
+          # Missing PDB (replicas: 2 but no PDB)
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webapp-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: webapp
