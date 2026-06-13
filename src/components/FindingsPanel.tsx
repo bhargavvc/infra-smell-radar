@@ -59,7 +59,7 @@ export default function FindingsPanel({ findings }: { findings: Finding[] }) {
   }, {} as Record<Severity, Finding[]>);
 
   return (
-    <section className="card flex min-h-0 flex-col p-5" aria-labelledby="findings-title">
+    <section className="card flex h-full min-h-0 flex-col p-5" aria-labelledby="findings-title">
       <header className="mb-3 flex items-center justify-between">
         <h2 id="findings-title" className="panel-title">Findings</h2>
         <span className="text-[12px]" style={{ color: 'var(--faint)' }}>
@@ -79,11 +79,12 @@ export default function FindingsPanel({ findings }: { findings: Finding[] }) {
           <p className="mt-1 text-[12px]" style={{ color: 'var(--muted)' }}>This manifest passes all rules</p>
         </div>
       ) : (
-        <div
-          className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2"
-          tabIndex={0}
-          aria-label="Findings list, grouped by severity">
-          {ORDER.map((sev) => {
+        <div className="relative min-h-0 flex-1">
+          <div
+            className="absolute inset-0 -mr-2 overflow-y-auto pr-2"
+            tabIndex={0}
+            aria-label="Findings list, grouped by severity">
+            {ORDER.map((sev) => {
             const group = grouped[sev];
             if (group.length === 0) return null;
             const { label, color } = SEVERITY[sev];
@@ -104,6 +105,13 @@ export default function FindingsPanel({ findings }: { findings: Finding[] }) {
               </div>
             );
           })}
+          </div>
+          {/* Bottom fade — signals the list scrolls */}
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-7 rounded-b-[4px]"
+            style={{ background: 'linear-gradient(to top, var(--surface), transparent)' }}
+            aria-hidden="true"
+          />
         </div>
       )}
     </section>

@@ -64,25 +64,21 @@ export default function CostPanel({ costDelta }: { costDelta: CostDelta }) {
         </p>
       )}
 
-      {/* Stale snapshot warning — kept */}
-      {stale && (
-        <div
-          role="note"
-          className="mt-3 rounded-[8px] px-3 py-2 text-[12px]"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--medium) 12%, transparent)',
-            border: '1px solid color-mix(in srgb, var(--medium) 45%, transparent)',
-            color: 'var(--medium)',
-          }}>
-          &#9888; Pricing estimate is stale (snapshot {snapshotDate}).
-        </div>
-      )}
-
-      {/* Snapshot provenance */}
+      {/* Snapshot provenance — stale flag folded into a compact chip */}
       <dl className="mt-4 space-y-1.5 border-t pt-3 text-[12px]" style={{ borderColor: 'var(--border)' }}>
-        <div className="flex justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <dt style={{ color: 'var(--faint)' }}>Snapshot</dt>
-          <dd className="mono" style={{ color: 'var(--muted)' }}>{snapshotDate}</dd>
+          <dd className="mono flex items-center gap-1.5" style={{ color: 'var(--muted)' }}>
+            {snapshotDate}
+            {stale && (
+              <span
+                className="rounded px-1.5 text-[10.5px] font-semibold"
+                title="Pricing snapshot is over a year old"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--medium) 16%, transparent)', color: 'var(--medium)' }}>
+                stale
+              </span>
+            )}
+          </dd>
         </div>
         <div className="flex justify-between gap-3">
           <dt style={{ color: 'var(--faint)' }}>Source</dt>
@@ -90,7 +86,7 @@ export default function CostPanel({ costDelta }: { costDelta: CostDelta }) {
         </div>
       </dl>
       <p className="mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--faint)' }}>
-        CPU/memory requests &times; hourly rate &times; 730h. An estimate, not an invoice.
+        CPU/memory requests &times; hourly rate &times; 730h &mdash; an estimate, not an invoice.
       </p>
     </section>
   );

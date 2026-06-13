@@ -205,7 +205,7 @@ export default function RadarClient() {
                 findings={report.findings}
                 resourceCount={report.resourceCount}
               />
-              <div className="row-span-2 min-h-0 xl:max-h-[560px]">
+              <div className="row-span-2 min-h-0 overflow-hidden">
                 <FindingsPanel findings={report.findings} />
               </div>
               <CostPanel costDelta={report.costDelta} />
