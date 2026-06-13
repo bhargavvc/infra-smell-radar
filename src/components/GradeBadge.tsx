@@ -35,7 +35,8 @@ export default function GradeBadge({
         fontSize,
         flexShrink: 0,
       }}
-      title={score !== undefined ? `Score: ${score}/100` : undefined}>
+      title={score !== undefined ? `Score: ${score}/100` : undefined}
+      aria-label={score !== undefined ? `Grade ${grade}, score ${score} of 100` : `Grade ${grade}`}>
       {grade}
     </div>
   );

@@ -65,7 +65,7 @@ export default function RadarClient() {
               <h1 className="text-lg font-bold tracking-tight" style={{ color: '#E8EDE9' }}>
                 Infra Smell Radar
               </h1>
-              <p className="text-xs" style={{ color: '#8A9E8E' }}>
+              <p className="text-xs" style={{ color: '#A8BDA8' }}>
                 Local K8s YAML static analyzer — deterministic rules, zero network
               </p>
             </div>
@@ -85,10 +85,12 @@ export default function RadarClient() {
               Kubernetes YAML Input
             </h2>
             <label
+              htmlFor="file-upload"
               className="cursor-pointer text-xs px-3 py-1.5 rounded border transition-colors hover:border-[#3D7A5A]"
               style={{ borderColor: '#2E5D43', color: '#2E5D43' }}>
               Upload .yaml / .yml
               <input
+                id="file-upload"
                 ref={fileRef}
                 type="file"
                 accept=".yaml,.yml,.json"
@@ -98,7 +100,11 @@ export default function RadarClient() {
             </label>
           </div>
           <form onSubmit={handleSubmit}>
+            <label htmlFor="yaml-input" className="sr-only">
+              Kubernetes YAML input
+            </label>
             <textarea
+              id="yaml-input"
               value={yaml}
               onChange={(e) => setYaml(e.target.value)}
               placeholder="Paste your Kubernetes manifest here (multi-document YAML with --- separators supported)..."
@@ -121,7 +127,7 @@ export default function RadarClient() {
               <button
                 type="submit"
                 disabled={loading || !yaml.trim()}
-                className="px-5 py-2 rounded-lg font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-5 py-2 rounded-lg font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E5D43] focus-visible:ring-offset-2 focus-visible:ring-offset-[#161917]"
                 style={{
                   backgroundColor: '#2E5D43',
                   color: '#E8EDE9',
@@ -133,12 +139,12 @@ export default function RadarClient() {
                   type="button"
                   onClick={() => { setYaml(''); setReport(null); setError(null); }}
                   className="px-4 py-2 rounded-lg text-sm transition-colors"
-                  style={{ color: '#8A9E8E' }}>
+                  style={{ color: '#A8BDA8' }}>
                   Clear
                 </button>
               )}
               {report && (
-                <span className="text-xs ml-auto" style={{ color: '#8A9E8E' }}>
+                <span className="text-xs ml-auto" style={{ color: '#A8BDA8' }}>
                   {report.resourceCount} resource{report.resourceCount !== 1 ? 's' : ''} analyzed
                   {' '}&middot; {report.findings.length} finding{report.findings.length !== 1 ? 's' : ''}
                 </span>
@@ -146,7 +152,10 @@ export default function RadarClient() {
             </div>
           </form>
           {error && (
-            <div className="mt-3 rounded-lg p-3 text-sm" style={{ backgroundColor: '#2D0D0D', color: '#EF4444', border: '1px solid #EF4444' }}>
+            <div
+              role="alert"
+              className="mt-3 rounded-lg p-3 text-sm"
+              style={{ backgroundColor: '#2D0D0D', color: '#EF4444', border: '1px solid #EF4444' }}>
               {error}
             </div>
           )}
@@ -154,7 +163,7 @@ export default function RadarClient() {
 
         {/* Bento grid — four output cells */}
         {report && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
             {/* Output 1: Findings */}
             <div className="lg:row-span-2">
               <FindingsPanel findings={report.findings} />
@@ -180,8 +189,8 @@ export default function RadarClient() {
         {/* Empty state */}
         {!report && !loading && !error && (
           <div className="rounded-xl border p-16 text-center" style={{ borderColor: '#252A27', borderStyle: 'dashed' }}>
-            <div className="text-4xl mb-4 opacity-30">&#x2192;</div>
-            <p className="text-sm" style={{ color: '#8A9E8E' }}>
+            <div className="text-4xl mb-4 opacity-30" aria-hidden="true">&#x2192;</div>
+            <p className="text-sm" style={{ color: '#A8BDA8' }}>
               Paste or upload a Kubernetes manifest to see the analysis
             </p>
             <p className="text-xs mt-2" style={{ color: '#3D7A5A' }}>
@@ -191,7 +200,11 @@ export default function RadarClient() {
         )}
 
         {loading && (
-          <div className="rounded-xl border p-16 text-center" style={{ borderColor: '#252A27' }}>
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border p-16 text-center"
+            style={{ borderColor: '#252A27' }}>
             <div className="text-sm animate-pulse" style={{ color: '#2E5D43' }}>
               Running deterministic analysis...
             </div>
@@ -223,7 +236,7 @@ function GradeCell({ grade, score, findings }: {
       <div className="flex items-center gap-6 mb-5">
         <GradeBadge grade={grade} score={score} large />
         <div>
-          <div className="text-xs mb-1" style={{ color: '#8A9E8E' }}>Score</div>
+          <div className="text-xs mb-1" style={{ color: '#A8BDA8' }}>Score</div>
           <div className="text-2xl font-bold">{score}/100</div>
         </div>
       </div>

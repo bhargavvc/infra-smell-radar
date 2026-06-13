@@ -4,14 +4,18 @@ import { useState, useCallback } from 'react';
 
 export default function PatchPanel({ correctedYaml }: { correctedYaml: string }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(correctedYaml);
       setCopied(true);
+      setCopyFailed(false);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // clipboard not available (HTTP, etc.) — fallback: select all
+      // clipboard not available (HTTP context, permissions denied, etc.)
+      setCopyFailed(true);
+      setTimeout(() => setCopyFailed(false), 3000);
     }
   }, [correctedYaml]);
 
@@ -36,10 +40,10 @@ export default function PatchPanel({ correctedYaml }: { correctedYaml: string })
             onClick={handleCopy}
             className="text-xs px-3 py-1.5 rounded border transition-all"
             style={{
-              borderColor: copied ? '#22C55E' : '#2E5D43',
-              color: copied ? '#22C55E' : '#2E5D43',
+              borderColor: copyFailed ? '#EF4444' : copied ? '#22C55E' : '#2E5D43',
+              color: copyFailed ? '#EF4444' : copied ? '#22C55E' : '#2E5D43',
             }}>
-            {copied ? 'Copied!' : 'Copy'}
+            {copyFailed ? 'Copy failed' : copied ? 'Copied!' : 'Copy'}
           </button>
           <button
             onClick={handleDownload}

@@ -32,7 +32,7 @@ function FindingCard({ finding }: { finding: Finding }) {
           <div className="text-sm font-semibold leading-tight truncate" style={{ color: '#E8EDE9' }}>
             {finding.ruleName}
           </div>
-          <div className="text-xs mt-0.5" style={{ color: '#8A9E8E' }}>
+          <div className="text-xs mt-0.5" style={{ color: '#A8BDA8' }}>
             {finding.resourceKind}/{finding.resourceName}
             {finding.fieldPath && (
               <> &middot; <code className="font-mono" style={{ color: '#3D7A5A' }}>{finding.fieldPath}</code></>
@@ -46,7 +46,7 @@ function FindingCard({ finding }: { finding: Finding }) {
           </span>
         )}
       </div>
-      <p className="text-xs leading-relaxed" style={{ color: '#8A9E8E' }}>
+      <p className="text-xs leading-relaxed" style={{ color: '#A8BDA8' }}>
         {finding.reason}
       </p>
     </div>
@@ -67,7 +67,7 @@ export default function FindingsPanel({ findings }: { findings: Finding[] }) {
         <h2 className="text-sm font-semibold uppercase tracking-widest" style={{ color: '#2E5D43' }}>
           Findings
         </h2>
-        <span className="text-xs" style={{ color: '#8A9E8E' }}>
+        <span className="text-xs" style={{ color: '#A8BDA8' }}>
           {findings.length} total
         </span>
       </div>
@@ -76,10 +76,14 @@ export default function FindingsPanel({ findings }: { findings: Finding[] }) {
         <div className="text-center py-10">
           <div className="text-2xl mb-2">&#x2713;</div>
           <p className="text-sm" style={{ color: '#22C55E' }}>No smells detected</p>
-          <p className="text-xs mt-1" style={{ color: '#8A9E8E' }}>This manifest passes all 14 rules</p>
+          <p className="text-xs mt-1" style={{ color: '#A8BDA8' }}>This manifest passes all 14 rules</p>
         </div>
       ) : (
-        <div className="overflow-y-auto" style={{ maxHeight: '600px' }}>
+        <div
+          className="overflow-y-auto"
+          style={{ maxHeight: '600px' }}
+          tabIndex={0}
+          aria-label="Findings list">
           {severities.map((sev) => {
             const group = grouped[sev];
             if (group.length === 0) return null;
